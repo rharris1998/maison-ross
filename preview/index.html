@@ -55,6 +55,8 @@ if (!q.get('nonet')) {
   add('sensor.office_router_clients', '14');
   add('sensor.office_router_cpu_utilisation', '41.2', {unit_of_measurement: '%'});
   add('sensor.office_router_cpu_temperature', '56.5', {unit_of_measurement: '°C'});
+  add('sensor.speedtest_download', q.get('dl') || '512.4', {unit_of_measurement: 'Mbit/s'});
+  add('sensor.speedtest_upload', '98.7', {unit_of_measurement: 'Mbit/s'});
   for (const [id, name] of [['bedroom_air_purifier', 'Bedroom air purifier'], ['front_door_bell', 'Front door bell'], ['garden_floodlight', 'Garden floodlight'], ['living_room_camera', 'Living room camera'], ['dining_room_camera', 'Dining room camera'], ['ring_chime', 'Ring chime'], ['bedroom_apple_tv', 'Bedroom Apple TV']])
     add('device_tracker.' + id, (q.get('down') || '').split(',').includes(id) ? 'not_home' : 'home', {friendly_name: name, source_type: 'router'});
 }

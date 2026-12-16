@@ -63,6 +63,8 @@ const DEFAULTS = Object.freeze({
   net_clients: 'sensor.office_router_clients',
   net_cpu: 'sensor.office_router_cpu_utilisation',
   net_temp: 'sensor.office_router_cpu_temperature',
+  net_down: 'sensor.speedtest_download',
+  net_up: 'sensor.speedtest_upload',
   net_devices: [
     {name: 'Purifier', entity: 'device_tracker.bedroom_air_purifier'},
     {name: 'Doorbell', entity: 'device_tracker.front_door_bell'},
@@ -413,6 +415,11 @@ header{position:relative;display:flex;align-items:center;gap:14px;margin-bottom:
 .nstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .nstats .estat{text-align:left;width:100%}
 .nstats .estat .v{font-size:24px}
+.speed{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:12px;border-radius:18px;background:var(--tile);border:1px solid var(--tile-line);text-align:left;min-width:0}
+.speed .badge{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;flex:none;color:var(--home);background:color-mix(in srgb,var(--home) 16%,transparent)}
+.speed>div{min-width:0}.speed .name{font-size:13px;font-weight:700;color:var(--dim)}.speed .when{font-weight:500}
+.speed .v{font-size:22px;line-height:1.2;margin-top:2px;white-space:nowrap}.speed .v small{font-size:12px;color:var(--dim);margin:0 12px 0 3px;font-family:inherit}
+.speed .v .up{color:var(--dim)}
 @container (max-width:420px){.nstats{gap:8px}.nstats .estat{flex-direction:column;align-items:flex-start;gap:8px}}
 .row .chip{height:40px;padding:0 14px}
 .cams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -1168,6 +1175,16 @@ class RossHome extends HTMLElement {
   }
   // Cards that share one grid cell, so a short card does not leave a gap beside a tall one.
   _stack(html) { return html ? `<div class="stack">${html}</div>` : ''; }
+  // Last speed test: download and upload, with when it ran and a bar per run over the last day.
+  _speedLine() {
+    const c = this._config, dn = this._s(c.net_down), up = this._s(c.net_up);
+    const d = Number(dn?.state), u = Number(up?.state);
+    if (!Number.isFinite(d)) return dn ? `<div class="speed"><span class="badge">${icon('wifi')}</span><div><div class="name">Speed test</div><div class="st">Waiting for the first test</div></div></div>` : '';
+    const f = (v) => (v >= 100 ? Math.round(v) : v.toFixed(1));
+    return `<button class="speed" data-act="more" data-entity="${dn.entity_id}"><span class="badge">${icon('wifi')}</span>
+      <div><div class="name">Speed test<span class="when"> · ${ago(dn.last_reported || dn.last_updated) || 'just now'}</span></div>
+      <div class="v"><span class="num">↓ ${f(d)}</span><small>Mbps</small>${Number.isFinite(u) ? `<span class="num up">↑ ${f(u)}</span><small>Mbps</small>` : ''}</div></div></button>`;
+  }
   _networkCard() {
     const c = this._config, st = this._s(c.net_state);
     if (!st) return '';
@@ -1184,6 +1201,7 @@ class RossHome extends HTMLElement {
         ${stat('globe', online && !slow ? 'ok' : online ? 'solar' : 'act', online ? (ping ?? '—') : 'Off', online && ping !== null ? 'ms' : '', online ? (slow ? 'Internet slow' : 'Internet') : 'No internet', c.net_latency)}
         ${stat('devices', 'home', clients ?? '—', '', 'Devices online', c.net_clients)}
         ${stat('router', cpu !== null && cpu > 90 ? 'solar' : 'accent', cpu !== null ? Math.round(cpu) : '—', cpu !== null ? '%' : '', `Router${temp !== null ? ` · ${Math.round(temp)}°` : ''}`, c.net_cpu)}</div>
+      ${this._speedLine()}
       ${devs.length ? `<div class="row">${devs.map((d) => `<button class="chip ${d.s.state === 'home' ? '' : 'red'}" data-act="more" data-entity="${d.entity}"><span class="dot ${d.s.state === 'home' ? '' : 'red'}"></span>${esc(d.name)}</button>`).join('')}</div>` : ''}`;
     return this._card('Network', note, body, `data-act="more" data-entity="${st.entity_id}"`);
   }
