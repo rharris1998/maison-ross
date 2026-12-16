@@ -49,6 +49,15 @@ if (!q.get('noenergy')) {
   add('sensor.thames_water_meter_thames_water_sensor', '165946', {unit_of_measurement: 'L'});
   add('sensor.thames_water_tariff_thames_water_volumetric_rate', '4.2067', {unit_of_measurement: 'GBP/m³'});
 }
+if (!q.get('nonet')) {
+  add('sensor.office_router_state', q.get('wan') === 'down' ? 'disconnected' : 'connected');
+  add('sensor.office_router_cloudflare_wan_latency', q.get('ping') || '11', {unit_of_measurement: 'ms'});
+  add('sensor.office_router_clients', '14');
+  add('sensor.office_router_cpu_utilisation', '41.2', {unit_of_measurement: '%'});
+  add('sensor.office_router_cpu_temperature', '56.5', {unit_of_measurement: '°C'});
+  for (const [id, name] of [['bedroom_air_purifier', 'Bedroom air purifier'], ['front_door_bell', 'Front door bell'], ['garden_floodlight', 'Garden floodlight'], ['living_room_camera', 'Living room camera'], ['dining_room_camera', 'Dining room camera'], ['ring_chime', 'Ring chime'], ['bedroom_apple_tv', 'Bedroom Apple TV']])
+    add('device_tracker.' + id, (q.get('down') || '').split(',').includes(id) ? 'not_home' : 'home', {friendly_name: name, source_type: 'router'});
+}
 add('todo.shopping_list', q.get('todo') ? '2' : '0', {friendly_name: 'Shopping list'});
 add('sensor.backup_last_successful_automatic_backup', iso(17 * 60));
 add('binary_sensor.remote_ui', 'on');

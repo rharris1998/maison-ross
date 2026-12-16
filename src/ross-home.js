@@ -57,6 +57,21 @@ const DEFAULTS = Object.freeze({
   backup: 'sensor.backup_last_successful_automatic_backup',
   remote: 'binary_sensor.remote_ui',
   phone_battery: 'sensor.rosss_iphone_battery_level',
+  // UniFi Network: the gateway's health, and the smart-home kit on the Wi-Fi.
+  net_state: 'sensor.office_router_state',
+  net_latency: 'sensor.office_router_cloudflare_wan_latency',
+  net_clients: 'sensor.office_router_clients',
+  net_cpu: 'sensor.office_router_cpu_utilisation',
+  net_temp: 'sensor.office_router_cpu_temperature',
+  net_devices: [
+    {name: 'Purifier', entity: 'device_tracker.bedroom_air_purifier'},
+    {name: 'Doorbell', entity: 'device_tracker.front_door_bell'},
+    {name: 'Floodlight', entity: 'device_tracker.garden_floodlight'},
+    {name: 'Living room cam', entity: 'device_tracker.living_room_camera'},
+    {name: 'Dining room cam', entity: 'device_tracker.dining_room_camera'},
+    {name: 'Chime', entity: 'device_tracker.ring_chime'},
+    {name: 'Apple TV', entity: 'device_tracker.bedroom_apple_tv'},
+  ],
   // Lights that are outdoor or security lights and stay out of Rooms' count.
   exclude_lights: ['light.garden_light'],
 });
@@ -111,6 +126,9 @@ const ICONS = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/>',
   flood: '<path d="M8 3h8l2 6H6Z"/><path d="M12 9v4M7 16l-2 3M17 16l2 3M12 16v4"/>',
   motion: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  wifi: '<path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><path d="M12 20h.01"/>',
+  router: '<rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 17h.01M10 17h.01M15 13V9M19 13V7M11 13V9"/>',
+  devices: '<rect x="4" y="4" width="16" height="12" rx="2"/><path d="M2 20h20"/>',
   backup: '<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M12 12v9M8 16l4-4 4 4"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/>',
@@ -391,6 +409,11 @@ header{position:relative;display:flex;align-items:center;gap:14px;margin-bottom:
 .snap.off img{filter:grayscale(1) brightness(.6)}
 .door-snap{margin-top:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.stack{display:grid;gap:14px;min-width:0;align-content:start}
+.nstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.nstats .estat{text-align:left;width:100%}
+.nstats .estat .v{font-size:24px}
+@container (max-width:420px){.nstats{gap:8px}.nstats .estat{flex-direction:column;align-items:flex-start;gap:8px}}
 .row .chip{height:40px;padding:0 14px}
 .cams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 
@@ -909,7 +932,7 @@ class RossHome extends HTMLElement {
     root.querySelector('.main').innerHTML = this._header(alerts) +
       `<div class="grid"><div class="col c1">${this._airCard()}${this._weatherCard()}${this._calendarCard()}</div>` +
       `<div class="col c2">${this._actionsCard()}${this._roomsCard()}${this._energyCard()}</div>` +
-      `<div class="col c3">${this._doorCard()}${this._camerasCard()}${this._mealsCard()}${this._todoCard()}</div></div>`;
+      `<div class="col c3">${this._doorCard()}${this._stack(this._camerasCard() + this._networkCard())}${this._mealsCard()}${this._todoCard()}</div></div>`;
     this._renderSheet(alerts);
   }
   _mood(root) {
@@ -1142,6 +1165,27 @@ class RossHome extends HTMLElement {
     if (!cams.length) return '';
     const body = `<div class="cams">${cams.map((cam) => this._camTile(cam)).join('')}</div>`;
     return this._card('Cameras', `${cams.length} more`, body, 'data-act="sheet" data-kind="cameras"');
+  }
+  // Cards that share one grid cell, so a short card does not leave a gap beside a tall one.
+  _stack(html) { return html ? `<div class="stack">${html}</div>` : ''; }
+  _networkCard() {
+    const c = this._config, st = this._s(c.net_state);
+    if (!st) return '';
+    const num = (id) => { const v = Number(this._s(id)?.state); return Number.isFinite(v) ? v : null; };
+    const online = st.state === 'connected', ping = num(c.net_latency), clients = num(c.net_clients), cpu = num(c.net_cpu), temp = num(c.net_temp);
+    const devs = (c.net_devices || []).map((d) => ({...d, s: this._s(d.entity)})).filter((d) => d.s);
+    const down = devs.filter((d) => d.s.state !== 'home');
+    const slow = ping !== null && ping > 80;
+    const note = !online ? '<span class="t-act">Router offline</span>' : down.length ? `<span class="t-solar">${down.length === 1 ? `${esc(down[0].name)} offline` : `${down.length} devices offline`}</span>`
+      : devs.length ? `All ${devs.length} devices online` : 'UniFi';
+    const stat = (ic, tone, v, unit, sub, entity) => `<button class="estat" style="--c:var(--${tone})" ${entity ? `data-act="more" data-entity="${entity}"` : ''}>
+        <span class="badge">${icon(ic)}</span><div><div class="v num">${v}${unit ? `<small>${unit}</small>` : ''}</div><div class="st">${sub}</div></div></button>`;
+    const body = `<div class="nstats">
+        ${stat('globe', online && !slow ? 'ok' : online ? 'solar' : 'act', online ? (ping ?? '—') : 'Off', online && ping !== null ? 'ms' : '', online ? (slow ? 'Internet slow' : 'Internet') : 'No internet', c.net_latency)}
+        ${stat('devices', 'home', clients ?? '—', '', 'Devices online', c.net_clients)}
+        ${stat('router', cpu !== null && cpu > 90 ? 'solar' : 'accent', cpu !== null ? Math.round(cpu) : '—', cpu !== null ? '%' : '', `Router${temp !== null ? ` · ${Math.round(temp)}°` : ''}`, c.net_cpu)}</div>
+      ${devs.length ? `<div class="row">${devs.map((d) => `<button class="chip ${d.s.state === 'home' ? '' : 'red'}" data-act="more" data-entity="${d.entity}"><span class="dot ${d.s.state === 'home' ? '' : 'red'}"></span>${esc(d.name)}</button>`).join('')}</div>` : ''}`;
+    return this._card('Network', note, body, `data-act="more" data-entity="${st.entity_id}"`);
   }
   _camTile(cam) {
     const s = this._s(cam.camera), when = ago(this._s(cam.activity)?.state);
