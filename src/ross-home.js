@@ -267,7 +267,7 @@ header{position:relative;display:flex;align-items:center;gap:14px;margin-bottom:
   .clock{font-size:34px}.hello h1{font-size:24px}.pill.wide{display:none}}
 
 /* Cards */
-.card{position:relative;border-radius:26px;background:var(--card);border:1px solid var(--card-line);box-shadow:var(--shadow);
+.card{container-type:inline-size;position:relative;border-radius:26px;background:var(--card);border:1px solid var(--card-line);box-shadow:var(--shadow);
   backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);padding:16px;min-width:0}
 .card-h{display:flex;align-items:center;gap:10px;min-height:40px;margin-bottom:12px}
 .card-h .label{flex:none}
@@ -351,6 +351,30 @@ header{position:relative;display:flex;align-items:center;gap:14px;margin-bottom:
 .room.lit{background:color-mix(in srgb,var(--solar) 11%,var(--tile));border-color:color-mix(in srgb,var(--solar) 50%,transparent)}
 .room.lit .st{color:var(--solar)}
 .room.lit .bulb{background:linear-gradient(160deg,#fcd34d,#f5a524);color:#3b2a05;border-color:transparent;box-shadow:0 8px 22px rgba(251,191,36,.35)}
+/* Narrow cards (iPad portrait, side columns): tiles and rooms size to the card, not the screen */
+@media (min-width:721px){
+  @container (max-width:480px){
+    .tiles{gap:8px}
+    .tile{justify-items:center;align-content:center;text-align:center;gap:8px;min-height:108px;padding:12px 6px}
+    .tile .badge{width:38px;height:38px}
+    .tile .name{font-size:13.5px;line-height:1.15}
+    .tile .st{font-size:11.5px;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .rooms{gap:8px}
+    .room{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"badge . bulb" "txt txt txt";row-gap:10px;align-items:center;min-height:0;padding:12px}
+    .room .badge{grid-area:badge;width:38px;height:38px;border-radius:12px}
+    .room .bulb{grid-area:bulb;width:40px;height:40px;border-radius:13px}
+    .room .txt{grid-area:txt}
+    .room .name{font-size:15px}
+  }
+}
+@container (max-width:480px){
+  .card .estat{gap:10px;padding:10px}
+  .card .estat .badge{width:36px;height:36px;border-radius:12px}
+  .card .estat .st{white-space:normal;line-height:1.25}
+  .card .snap .cap{left:6px;bottom:6px;max-width:calc(100% - 12px);padding:5px 10px 5px 9px;gap:6px;font-size:12px;line-height:1.2;border-radius:12px;text-align:left}
+  .card .snap .cap .when{display:block;font-weight:600;opacity:.75}
+  .card .snap .cap .when::before{content:none}
+}
 .empty{display:flex;align-items:center;gap:14px;padding:16px;border-radius:20px;border:1px dashed var(--tile-line);color:var(--dim);font-size:14px;line-height:1.4}
 .empty .ic{width:28px;height:28px}
 
@@ -362,6 +386,7 @@ header{position:relative;display:flex;align-items:center;gap:14px;margin-bottom:
 .snap img{width:100%;height:100%;object-fit:cover;display:block}
 .snap .cap{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border-radius:999px;
   background:rgba(8,11,17,.62);color:#eef2f7;font-size:12.5px;font-weight:700;backdrop-filter:blur(8px)}
+.snap .cap .t{min-width:0;overflow:hidden;text-overflow:ellipsis}.snap .cap .when::before{content:' · '}
 .snap .cap .dot{width:7px;height:7px}
 .snap.off img{filter:grayscale(1) brightness(.6)}
 .door-snap{margin-top:12px}
@@ -1121,7 +1146,7 @@ class RossHome extends HTMLElement {
   _camTile(cam) {
     const s = this._s(cam.camera), when = ago(this._s(cam.activity)?.state);
     return `<button class="snap ${ok(s) ? '' : 'off'}" data-act="more" data-entity="${cam.camera}" aria-label="Open ${esc(cam.name)} live view">
-      <img src="${esc(this._snapUrl(s))}" alt="" loading="lazy"><span class="cap"><span class="dot ${ok(s) ? '' : 'red'}"></span>${esc(cam.name)}${when ? ` · ${when}` : ''}</span></button>`;
+      <img src="${esc(this._snapUrl(s))}" alt="" loading="lazy"><span class="cap"><span class="dot ${ok(s) ? '' : 'red'}"></span><span class="t">${esc(cam.name)}${when ? `<span class="when">${when}</span>` : ''}</span></span></button>`;
   }
   // The plan as written for a day's series (another, unchanged occurrence).
   _planned(d) {
